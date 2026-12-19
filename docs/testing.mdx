@@ -1,0 +1,39 @@
+---
+title: Testing
+description: "tests/stack.sh checks a running stack on every push: images and entrypoints, the one published port, TLS, WordPress users, the database, restart after a crash, and data that survives a restart."
+---
+
+`.github/workflows/stack.yml` runs `make` on a fresh runner (new `srcs/.env` with random passwords, certificates, three image builds, start) and then `make test`, which runs `tests/stack.sh`. Run the same on your machine once the stack is up.
+
+## What it checks
+
+**Containers**
+- three services running, each on its own image built from `requirements/<name>`, with `/run.sh` as entrypoint
+- every `FROM` is a pinned Alpine release, no `latest`, no ready-made service image
+- no `tail -f`, `sleep infinity` or `while true` in an entrypoint, no password in a Dockerfile, no host network or `links`
+
+**Ports and TLS**
+- only nginx publishes a port, 443; port 80 is closed
+- plain HTTP on 443 gets a `400`
+- the certificate verifies against the local CA for the real domain (`curl --cacert`, never `-k`)
+- TLS 1.2 and 1.3 accepted, TLS 1.1 refused
+- `wp-login.php` is served, so PHP goes through php-fpm
+
+**WordPress and MariaDB**
+- the administrator is the configured one, and its name does not contain "admin"
+- a second user with the author role
+- `wp-config.php` points at the `mariadb` container
+- the WordPress user sees the WordPress tables
+- no anonymous users and no `test` database
+- root needs its password; port 3306 is not reachable from the host
+
+**Volumes, restart, persistence**
+- `db` and `web` are stored in the configured host folders, and the WordPress files are there
+- killing the nginx process makes Docker restart the container, and the site answers again
+- a post created before `make down && make up` is still on the home page after
+
+Each check prints `ok` or `FAIL`, and the script exits non-zero if any failed. CI also runs `shellcheck` on every script.
+
+## The docs and the explorer
+
+`pages.yml` builds this site and the [explorer](/demo/), and runs Playwright on phone and desktop sizes. It checks that every scenario step still points at a line that exists in the repo. Then it deploys and runs the same tests against the live site.

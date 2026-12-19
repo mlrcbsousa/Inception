@@ -1,5 +1,3 @@
-version: '3.9'
-
 # https://docs.docker.com/config/containers/logging/configure/
 x-logger: &logger
   options:
@@ -99,8 +97,7 @@ services:
     volumes:
       - web:${VOLUME_WORDPRESS_MOUNT_PATH:?}
     environment:
-      <<: *env-mariadb
-      <<: *env-wordpress
+      <<: [*env-mariadb, *env-wordpress]
     expose:
       - ${WORDPRESS_PORT:?}
     depends_on:

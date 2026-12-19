@@ -1,0 +1,48 @@
+---
+title: Containers
+description: "The three Dockerfiles and entrypoint scripts: Alpine base images, envsubst templates, first-run setup that is skipped on restart, and daemons that run in the foreground."
+---
+
+Every image starts from a pinned Alpine release and installs its own packages; none of them pulls a ready-made nginx, WordPress or MariaDB image. Each has one entrypoint, `/run.sh`, which prepares the service and then replaces itself with the daemon through `exec`. The daemon stays in the foreground, so it is the process Docker watches. There is no `tail -f` or `sleep infinity` keeping a container alive.
+
+Config files are templates. `run.sh` fills them from the environment with `envsubst` when the container starts, so no password is baked into an image.
+
+## mariadb
+
+`requirements/mariadb`, on Alpine with `mariadb`, `mariadb-client` and `gettext`.
+
+1. If `/var/lib/mysql/mysql` does not exist yet, `mysql_install_db` creates the system tables.
+2. `tmpl.sql` becomes `/init.sql`. It creates the WordPress user if missing and grants it the WordPress database. It deletes the anonymous users and the `test` database that `mysql_install_db` leaves, and sets the root password.
+3. `exec mysqld --init-file /init.sql` runs those statements on every start. They are safe to repeat.
+
+The anonymous user mattered: `''@'localhost'` matches a local login before `'msousa'@'%'`, so logging in as the WordPress user inside the container failed until it was removed. The stack test found it.
+
+## wordpress
+
+`requirements/wordpress`, on Alpine with PHP 7 and php-fpm, plus `wp-cli`. The image downloads WordPress core at build time.
+
+1. `www.conf` becomes the php-fpm pool: it listens on port 9000 and runs as the `wordpress_server` user.
+2. If there is no `wp-config.php`, `wp config create` writes one that points at `mariadb`, then `wp db create`.
+3. If WordPress is not installed, `wp core install` creates the site and the administrator, and `wp user create` adds the author.
+4. `exec php-fpm7 --nodaemonize`.
+
+The script used to run with `set -x`, which printed every password into `docker logs`. It no longer does.
+
+## nginx
+
+`requirements/nginx`, on Alpine with `nginx`, `openssl` and `gettext`.
+
+1. `default.conf` becomes the server block, with only the listed variables substituted. A bare `envsubst` would also empty nginx's own `$uri` and `$args`.
+2. `exec nginx -g 'daemon off;'`.
+
+The server block listens with `ssl` on 443 for IPv4 and IPv6, allows `TLSv1.2 TLSv1.3` only, serves files from `web`, and passes `.php` to `wordpress:9000`.
+
+## First start and restart
+
+| | First start | After `make down && make up` |
+|---|---|---|
+| mariadb | install system tables, run `init.sql` | run `init.sql` again |
+| wordpress | write `wp-config.php`, install, add users | "already created", "already installed" |
+| nginx | write config | write config (new container) |
+
+The data lives in host folders, so a new container finds it. The stack test creates a post, runs `down` and `up`, and checks that the post is still there.

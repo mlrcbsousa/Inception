@@ -1,0 +1,33 @@
+---
+title: Development
+description: "Make targets, project layout, CI, and how the docs site and the explorer are built and tested."
+---
+
+| Target | What it does |
+|--------|--------------|
+| `make` | `srcs/.env` if missing, certificates, build, start |
+| `make test` | `tests/stack.sh` against the running stack |
+| `make down`, `make up` | stop, start |
+| `make clean`, `make fclean` | remove this stack, and its data |
+| `make web` | the explorer in `web/dist/` |
+| `make docs` | the docs site in `site/`, with the explorer at `/demo/` |
+| `make docs-serve` | docs with live reload on http://localhost:3000 |
+| `make e2e` | Playwright tests against the built site |
+| `make help` | list the targets |
+
+## Layout
+
+```text
+srcs/docker-compose.yml       services, network, volumes
+srcs/.env.example             settings (copied to srcs/.env)
+srcs/requirements/<service>/  Dockerfile, conf/ templates, tools/run.sh
+srcs/requirements/tools/      certs.sh, hosts.sh
+tests/stack.sh                checks a running stack
+web/                          the explorer: scenarios (src/stack.ts), UI, Playwright tests
+docs/, website/               this site (Fumadocs)
+```
+
+## CI
+
+- `.github/workflows/stack.yml`: shellcheck, `make`, `make test`.
+- `.github/workflows/pages.yml`: build the docs and the explorer, run Playwright on phones and desktops, deploy to GitHub Pages, then run Playwright against the live site.

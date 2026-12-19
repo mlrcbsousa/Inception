@@ -1,0 +1,30 @@
+name: stack
+
+# Builds the three images, starts the stack with a fresh srcs/.env (random
+# passwords) and runs tests/stack.sh: TLS, ports, users, database, restart on
+# failure, persistence.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    name: Build, start and check the stack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell scripts
+        run: shellcheck -S warning tests/stack.sh srcs/requirements/tools/*.sh srcs/requirements/*/tools/run.sh
+      - name: make (env, certificates, build, up)
+        run: make
+      - name: tests/stack.sh
+        run: make test
+      - name: Logs
+        if: always()
+        run: docker compose -f srcs/docker-compose.yml --env-file srcs/.env logs --tail=80

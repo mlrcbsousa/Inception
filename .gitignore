@@ -1,3 +1,11 @@
 .vscode
 srcs/.env
 *.pdf
+site/
+.serve/
+node_modules/
+web/dist/
+web/test-results/
+website/out/
+website/.next/
+web/src/files.gen.json

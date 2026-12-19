@@ -1,29 +1,26 @@
 #!/bin/bash
+# Point $DOMAIN (and www.$DOMAIN) at the nginx container in /etc/hosts, or
+# remove those lines. Only needed for a DOMAIN that is not *.localhost.
+# Usage: hosts.sh create|delete DOMAIN
+set -eu
 
-function hosts_delete {
-    # remove lines with 42.fr in hosts file
-    sudo sed -i '/42.fr/d' /etc/hosts
+ACTION=${1:-}
+DOMAIN=${2:?usage: hosts.sh create|delete DOMAIN}
+MARK="# inception"
+
+hosts_delete() {
+    sudo sed -i "/ ${MARK}\$/d" /etc/hosts
 }
 
-function hosts_create {
-    # get IP of nginx container
-    NGINX_IP=`docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' nginx`
-
-    # delete any previous 42.fr hosts
+hosts_create() {
+    local ip
+    ip=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' nginx)
     hosts_delete
-
-    # add host mappings to hosts file
-    sudo sed -i '1i'$NGINX_IP' msousa.42.fr' /etc/hosts
-    sudo sed -i '1i'$NGINX_IP' www.msousa.42.fr' /etc/hosts
-    sudo sed -i '1i'$NGINX_IP' https://www.msousa.42.fr' /etc/hosts
+    echo "${ip} ${DOMAIN} www.${DOMAIN} ${MARK}" | sudo tee -a /etc/hosts >/dev/null
 }
 
-if [ $1 == "create" ]; then
-    hosts_create
-    echo "Hosts created successfully"
-fi
-
-if [ $1 == "delete" ]; then
-    hosts_delete
-    echo "Hosts deleted successfully"
-fi
+case "$ACTION" in
+    create) hosts_create; echo "hosts: ${DOMAIN} -> nginx" ;;
+    delete) hosts_delete; echo "hosts: ${DOMAIN} removed" ;;
+    *) echo "usage: hosts.sh create|delete DOMAIN" >&2; exit 2 ;;
+esac

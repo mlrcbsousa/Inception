@@ -1,8 +1,6 @@
 #!/bin/sh
 
-# Sets the script to run in debug mode, which displays commands and their
-# arguments as they are executed
-set -x
+# No `set -x` here: it would print every password into `docker logs`.
 
 # https://www.php.net/manual/en/install.fpm.php
 
@@ -22,10 +20,10 @@ else
 
     # Create the wordpress config file using environment variables
     wp config create --allow-root \
-        --dbname=$WORDPRESS_DB_NAME \
-        --dbuser=$MARIADB_USER_NAME \
-        --dbpass=$MARIADB_USER_PASS \
-        --dbhost=$MARIADB_HOST
+        --dbname="$WORDPRESS_DB_NAME" \
+        --dbuser="$MARIADB_USER_NAME" \
+        --dbpass="$MARIADB_USER_PASS" \
+        --dbhost="$MARIADB_HOST"
 
     # Create the wordpress database using the config file created above
     wp db create --allow-root
@@ -38,18 +36,18 @@ else
 
     # Install wordpress with environment variables
     wp core install --allow-root \
-        --url=$WORDPRESS_URL \
-        --title=$WORDPRESS_TITLE \
-        --admin_user=$WORDPRESS_ADMIN_NAME \
-        --admin_email=$WORDPRESS_ADMIN_EMAIL \
-        --admin_password=$WORDPRESS_ADMIN_PASS
+        --url="$WORDPRESS_URL" \
+        --title="$WORDPRESS_TITLE" \
+        --admin_user="$WORDPRESS_ADMIN_NAME" \
+        --admin_email="$WORDPRESS_ADMIN_EMAIL" \
+        --admin_password="$WORDPRESS_ADMIN_PASS"
 
     # create a new author user
     wp user create --allow-root \
-        $WORDPRESS_USER_NAME \
-        $WORDPRESS_USER_EMAIL \
+        "$WORDPRESS_USER_NAME" \
+        "$WORDPRESS_USER_EMAIL" \
         --role=author \
-        --user_pass=$WORDPRESS_USER_PASS
+        --user_pass="$WORDPRESS_USER_PASS"
 
     # Set the debugging mode of WordPress to false which will turn off debugging
     # messages, error reporting, and logging. Needed when using CLI from container
@@ -62,4 +60,4 @@ wp plugin update --all --allow-root
 # Start the php-fpm7 process with the exec command, passing any additional
 # arguments ($@)
 echo "Start FastCGI Process Manager"
-exec php-fpm7 --nodaemonize $@
+exec php-fpm7 --nodaemonize "$@"

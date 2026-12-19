@@ -17,4 +17,4 @@ fi
 
 # Run Nginx as a foreground process and passes any command line arguments passed
 # to the script to Nginx.
-exec nginx -g 'daemon off;' $@
+exec nginx -g 'daemon off;' "$@"

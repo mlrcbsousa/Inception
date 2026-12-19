@@ -1,0 +1,48 @@
+---
+title: Usage
+description: "Run the stack with one make command: settings with random passwords, certificates, three image builds, start. Then open https://<login>.localhost."
+---
+
+You need Docker with the compose plugin, `make` and `openssl`.
+
+```bash
+make            # srcs/.env (random passwords), certificates, build, start
+make test       # check the running stack (see Testing)
+make help       # every target
+```
+
+Then open **https://msousa.localhost** (the login in `srcs/.env`, `LOGIN=msousa`). Names under `.localhost` point at your own machine, so there is nothing to add to `/etc/hosts`. The browser warns about the certificate until you trust the local CA, see [TLS](/tls/).
+
+## Settings
+
+`make` copies `srcs/.env.example` to `srcs/.env` the first time and fills every `*_PASS` with a random value. `srcs/.env` is ignored by git; keep it that way.
+
+| Variable | Default | Used for |
+|----------|---------|----------|
+| `LOGIN` | `msousa` | domain, database user, certificate names |
+| `DOMAIN` | `${LOGIN}.localhost` | nginx `server_name`, certificate, WordPress URL |
+| `VOLUMES_ROOT` | `${HOME}/data` | host folders for the database, the site and the certificates |
+| `NGINX_PORT` | `443` | the only published port |
+| `WORDPRESS_ADMIN_NAME` | `wordpress_boss` | the administrator (no "admin" in the name) |
+| `WORDPRESS_USER_NAME` | `wordpress_user` | a second user with the author role |
+
+For a domain that is not under `.localhost`, set `DOMAIN` and run `make hosts`. It adds one line to `/etc/hosts` that points the domain at the nginx container, and `make fclean` removes it again.
+
+## Day to day
+
+```bash
+make down       # stop and remove the containers; the data stays in ~/data
+make up         # start again without rebuilding
+make logs       # follow all logs
+make mariadb    # a shell in a container (also: make wordpress, make nginx)
+make ps         # status
+```
+
+## Clean up
+
+```bash
+make clean      # this stack's containers, images, volumes and network
+make fclean     # also the data folders (sudo: they belong to container users)
+```
+
+`make clean` only touches this project. An earlier version ran `docker rm` and `docker rmi` on everything on the machine.

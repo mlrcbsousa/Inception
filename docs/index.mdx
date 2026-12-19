@@ -1,0 +1,41 @@
+---
+title: WordPress in three containers
+description: "nginx with TLS, php-fpm with WordPress and MariaDB, each built from its own Alpine Dockerfile and wired with docker compose. One make command, a stack test in CI, and a browser explorer."
+---
+
+<Hero
+  label="container stack"
+  title={<>WordPress in<br />three containers.</>}
+  lead="nginx terminates TLS on the only published port, php-fpm runs WordPress, MariaDB keeps the data. Each service is built from its own Alpine Dockerfile, with no ready-made images, and docker compose wires them on one bridge network with folders on the host for data."
+  image="assets/explorer.png"
+  imageAlt="The stack explorer: a request drawn through nginx, wordpress and mariadb, with the config line behind the current step"
+  demo="demo/"
+  github="https://github.com/mlrcbsousa/Inception"
+/>
+
+<Spec items={[["services", "nginx, php-fpm + WordPress, MariaDB"], ["base", "Alpine, one Dockerfile per service"], ["entry", "port 443 only, TLS 1.2 and 1.3"], ["tests", "stack test in CI: TLS, users, restart, persistence"]]} />
+
+## Start here
+
+<Cards>
+  <Card title="Usage" href="/usage/">
+    `make` on a machine with Docker: settings, certificates, build, start.
+  </Card>
+  <Card title="Architecture" href="/architecture/">
+    The network, the volumes, and the path of a request.
+  </Card>
+  <Card title="Containers" href="/containers/">
+    Each Dockerfile and entrypoint, and why every daemon runs in the foreground.
+  </Card>
+  <Card title="TLS" href="/tls/">
+    A local certificate authority and a server certificate the browser can trust.
+  </Card>
+  <Card title="Testing" href="/testing/">
+    What the stack test checks on every push.
+  </Card>
+  <Card title="Explorer" href="/explorer/">
+    Step through a request, a first start and a crash in the browser.
+  </Card>
+</Cards>
+
+Personal learning project.
