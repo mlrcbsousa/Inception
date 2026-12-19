@@ -1,75 +1,98 @@
-include ./srcs/.env
+# WordPress on nginx (TLS only) and MariaDB, each in its own container built
+# from its own Dockerfile, wired with docker compose. Settings: srcs/.env.
 
-TOOLS 				= ./srcs/requirements/tools
-VOLUMES 			= ${VOLUME_MARIADB} ${VOLUME_WORDPRESS} ${VOLUME_CERTS}
-VOLUME_PATHS 	= ${VOLUME_MARIADB_PATH} ${VOLUME_WORDPRESS_PATH} ${VOLUME_CERTS_PATH}
+-include ./srcs/.env
+
+TOOLS			= ./srcs/requirements/tools
+VOLUME_PATHS	= ${VOLUME_MARIADB_PATH} ${VOLUME_WORDPRESS_PATH} ${VOLUME_CERTS_PATH}
+COMPOSE			= docker compose -f srcs/docker-compose.yml --env-file srcs/.env
 
 
 ##---  Run  ---##
-all:		certs build up
+all:		certs build up  ## create .env if missing, certificates, build images, start
 
-build:	init
-				cd srcs && docker compose build
+srcs/.env:
+			@cp srcs/.env.example $@
+			@for key in MARIADB_ROOT_PASS MARIADB_USER_PASS WORDPRESS_ADMIN_PASS WORDPRESS_USER_PASS; do \
+				sed -i "s/^$$key=$$/$$key=$$(openssl rand -hex 12)/" $@; done
+			@echo "created $@ with random passwords"
 
-init:
-				mkdir -p ${VOLUME_PATHS}
+env:		srcs/.env  ## srcs/.env from the example, with random passwords
 
-up:
-				cd srcs && docker compose up -d
-				${TOOLS}/hosts.sh create
+build:		init  ## build the three images
+			${COMPOSE} build
 
-down:
-				cd srcs && docker compose down
+init:		srcs/.env
+			mkdir -p ${VOLUME_PATHS}
+
+up:			init  ## start the stack in the background
+			${COMPOSE} up -d
+
+down:		## stop and remove the containers (data stays)
+			${COMPOSE} down
+
+ps:			## container status
+			${COMPOSE} ps
 
 
 ##---  Tools  ---##
-certs:	init
-				cp ${TOOLS}/certs.sh ${VOLUME_CERTS_PATH}
-				chmod +x ${VOLUME_CERTS_PATH}/certs.sh
-				cd ${VOLUME_CERTS_PATH} && ./certs.sh ${DOMAIN} ${DOMAIN_IP} ${LOGIN}
+certs:		init  ## local CA and server certificate for DOMAIN (once)
+			cp ${TOOLS}/certs.sh ${VOLUME_CERTS_PATH}
+			chmod +x ${VOLUME_CERTS_PATH}/certs.sh
+			cd ${VOLUME_CERTS_PATH} && ./certs.sh ${DOMAIN} ${DOMAIN_IP} ${LOGIN}
 
-hosts:
-				${TOOLS}/hosts.sh create
+hosts:		## map a DOMAIN that is not *.localhost to nginx in /etc/hosts (sudo)
+			${TOOLS}/hosts.sh create ${DOMAIN}
+
+test:		## check the running stack: TLS, ports, users, database, restart, persistence
+			./tests/stack.sh
 
 
 ##---  Debug  ---##
-logs:
-				cd srcs && docker compose logs --tail=200 -f
+logs:		## follow the logs of all services
+			${COMPOSE} logs --tail=200 -f
 
-mariadb: ## Run a shell inside one of the service containers
-				cd srcs && docker compose exec -it mariadb sh
+mariadb:	## shell in a service container (also: wordpress, nginx)
+			${COMPOSE} exec -it mariadb sh
 
 wordpress:
-				cd srcs && docker compose exec -it wordpress sh
+			${COMPOSE} exec -it wordpress sh
 
 nginx:
-				cd srcs && docker compose exec -it nginx sh
+			${COMPOSE} exec -it nginx sh
+
+
+##---  Docs  ---##
+web:		## the stack explorer (web/dist)
+			cd web && npm ci && npm run build
+
+docs:		web  ## docs site in site/ (explorer at /demo/)
+			cd website && npm ci && npm run build
+			rm -rf site && cp -r website/out site
+
+docs-serve:	web  ## live-reload docs at http://localhost:3000
+			cd website && npm ci && npm run dev
+
+e2e:		docs  ## Playwright on the built site (SITE_URL=... for the live one)
+			cd web && npx playwright test
 
 
 ##---  Clean  ---##
-clean: 	clean_stop clean_rm clean_rmi clean_volume clean_network
-				-docker system prune
+# Only this project's containers, images, volumes and network, never
+# everything on the machine.
+clean:		## remove this stack's containers, images, volumes and network
+			-${COMPOSE} down --rmi all --volumes --remove-orphans
 
-clean_stop:
-				-docker stop $$(docker ps -qa)
+fclean:		clean  ## also delete the data folders (sudo, they belong to container users)
+			-[ -n "${VOLUMES_ROOT}" ] && sudo rm -rf ${VOLUME_PATHS}
+			-${TOOLS}/hosts.sh delete ${DOMAIN}
+			rm -rf site
 
-clean_rm:
-				-docker rm $$(docker ps -qa)
+re:			fclean all
 
-clean_rmi:
-				-docker rmi -f $$(docker images -qa)
-
-clean_volume:
-				-docker volume rm $$(docker volume ls -q)
-
-clean_network:
-				-docker network rm $$(docker network ls -q --filter 'name=srcs_inception')
-
-fclean:	clean
-				-docker volume rm ${VOLUMES}
-				-sudo rm -rf ${VOLUME_PATHS}
-				-${TOOLS}/hosts.sh delete
+help:		## list targets
+			@grep -E '^[a-z0-9_-]+:.*##' Makefile | sed 's/:.*##/\t/' | expand -t 14
 
 
-.PHONY: all build init up down certs hosts logs mariadb wordpress nginx clean \
-				clean_stop clean_rm clean_rmi clean_volume clean_network fclean
+.PHONY: all env build init up down ps certs hosts test logs mariadb wordpress nginx \
+		web docs docs-serve e2e clean fclean re help

@@ -51,8 +51,8 @@ distinguished_name = dn
 C = PT
 ST = Lisbon
 L = Lisbon
-O = 42 Lisboa
-OU = Eternity
+O = Inception
+OU = Local CA
 CN = ${DOMAIN}
 
 [ req_ext ]

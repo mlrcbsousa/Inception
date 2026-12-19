@@ -19,7 +19,7 @@ cat tmpl.sql | envsubst > ${SETUP}
 # Execute the daemon as the "mysql" user, using the specified data directory,
 # port, and initial file, and passes all arguments ($@) to it
 echo "Start mysql daemon to receive arguments"
-exec mysqld --user=mysql --datadir="/var/lib/mysql" --port=3306 --init-file ${SETUP} $@
+exec mysqld --user=mysql --datadir="/var/lib/mysql" --port=3306 --init-file ${SETUP} "$@"
 
 
 
