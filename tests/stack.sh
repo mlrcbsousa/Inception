@@ -56,7 +56,8 @@ if [ "$(echo "$ports" | wc -l)" = 1 ] && echo "$ports" | grep -q "^nginx .*:${NG
 	ok "only nginx publishes a port, ${NGINX_PORT}"
 else ko "published ports: $ports"; fi
 check "port 80 is closed" bash -c '! curl -s --max-time 3 http://127.0.0.1:80/'
-check "plain HTTP on ${NGINX_PORT} is refused" bash -c "! curl -s --max-time 3 http://127.0.0.1:${NGINX_PORT}/ | grep -q '<title>'"
+code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:${NGINX_PORT}/")
+[ "$code" = 400 ] && ok "plain HTTP on ${NGINX_PORT} gets 400, never the site" || ko "plain HTTP on ${NGINX_PORT} answered $code"
 check "certificate for ${DOMAIN} verifies against the local CA" get -o /dev/null "$URL/"
 tls() { echo | openssl s_client -connect "127.0.0.1:${NGINX_PORT}" -servername "$DOMAIN" "$1" 2>/dev/null | grep -q "^New, TLS"; }
 check "TLS 1.2 accepted" tls -tls1_2
@@ -75,6 +76,9 @@ check "wp-config.php points at the mariadb container" bash -c "docker exec wordp
 
 # --- MariaDB -----------------------------------------------------------------
 sql -e 'SHOW TABLES' "$WORDPRESS_DB_NAME" 2>/dev/null | grep -q wp_users && ok "database ${WORDPRESS_DB_NAME} has the WordPress tables" || ko "database ${WORDPRESS_DB_NAME} tables"
+[ "$(docker exec mariadb mysql -N -u root -p"$MARIADB_ROOT_PASS" -e "SELECT COUNT(*) FROM mysql.user WHERE user=''" 2>/dev/null)" = 0 ] \
+	&& ok "no anonymous database users" || ko "anonymous database users exist"
+check "no test database" bash -c "! docker exec mariadb mysql -u root -p'$MARIADB_ROOT_PASS' -e 'USE test'"
 check "root cannot log in without the password" bash -c "! docker exec mariadb mysql -u root -e 'SELECT 1'"
 check "root can log in with the password" docker exec mariadb mysql -u root -p"$MARIADB_ROOT_PASS" -e 'SELECT 1'
 check "port 3306 is not reachable from the host" bash -c '! (exec 3<>/dev/tcp/127.0.0.1/3306) 2>/dev/null'
