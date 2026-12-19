@@ -53,6 +53,15 @@ test("a shared link opens the same step", async ({ page }) => {
   await expect(page.locator("#code .hl")).toContainText("envsubst");
 });
 
+test("the highlighted line is scrolled into view @mobile", async ({ page }) => {
+  await page.goto("demo/#first-start/7");
+  await page.reload();
+  await expect(page.locator("#code .hl")).toBeVisible();
+  const [hl, code] = await Promise.all([page.locator("#code .hl").boundingBox(), page.locator("#code").boundingBox()]);
+  expect(hl!.y).toBeGreaterThanOrEqual(code!.y);
+  expect(hl!.y + hl!.height).toBeLessThanOrEqual(code!.y + code!.height);
+});
+
 test("tapping a container shows its files @mobile", async ({ page }) => {
   await page.locator('#map g.node[data-node="mariadb"]').click();
   await expect(page.locator("#tabs button")).toHaveText(["Dockerfile", "run.sh", "tmpl.sql"]);
