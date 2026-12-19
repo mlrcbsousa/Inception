@@ -8,4 +8,4 @@ web/dist/
 web/test-results/
 website/out/
 website/.next/
-src/files.gen.json
+web/src/files.gen.json
