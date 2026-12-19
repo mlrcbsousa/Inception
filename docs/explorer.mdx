@@ -1,0 +1,14 @@
+---
+title: Explorer
+description: "A browser diagram of the stack with scenarios to step through: a page request, a static file, refused connections, a first start, a restart and a crash."
+---
+
+The [explorer](/demo/) draws the stack and plays scenarios on it, one step at a time. For each step it opens the file that causes it and highlights the line: a Dockerfile, an entrypoint script, a config template or the compose file.
+
+**Requests**: open the site, load a stylesheet, try `http://`, connect with TLS 1.1, reach the database directly.
+
+**Lifecycle**: first start, `make down` then `make up`, nginx crashes.
+
+Tap a container to read its files. **Share** copies a link to the current step, such as `#page/6`.
+
+The page bundles the repo's own files at build time. The build fails if a step's line is no longer in its file, so the explorer cannot drift from the code it explains.

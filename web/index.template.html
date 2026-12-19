@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Container stack explorer</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%230a0a0b%22/%3E%3Cpath d=%22M3 5l3 3-3 3%22 stroke=%22%237b93ff%22 stroke-width=%221.6%22 fill=%22none%22/%3E%3Cpath d=%22M8 11h5%22 stroke=%22%23f2f2f0%22 stroke-width=%221.6%22/%3E%3C/svg%3E">
+<meta name="version" content="__VERSION__" data-sha="__SHA__">
+<meta name="description" content="Follow a request through nginx, php-fpm and MariaDB, each in its own container, and see the line in the real config behind every step.">
+<link rel="canonical" href="__SITE_URL__/demo/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="container stack · manuel.software">
+<meta property="og:url" content="__SITE_URL__/demo/">
+<meta property="og:title" content="Container stack explorer">
+<meta property="og:description" content="Where does an HTTPS request go in a three-container WordPress stack? Step through it, with the config line behind each hop.">
+<meta property="og:image" content="__SITE_URL__/demo/og.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Diagram of the stack: browser, port 443, nginx, wordpress and mariadb containers, and their volumes">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Container stack explorer">
+<meta name="twitter:description" content="Step through a request, a first start and a crash in a three-container WordPress stack.">
+<meta name="twitter:image" content="__SITE_URL__/demo/og.jpg">
+<meta name="author" content="Manuel Sousa">
+<meta name="theme-color" content="#f4f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0a0b" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="../apple-touch-icon.png" sizes="180x180">
+<meta name="claude:search" content="An interactive diagram of a WordPress stack in three containers built from Alpine: nginx with TLS 1.2/1.3 on port 443, php-fpm with WordPress, and MariaDB, on one bridge network with bind-mounted volumes. Scenarios step through a page request, a static file, refused http and TLS 1.1 and database connections, a first start, a restart with kept data, and an nginx crash, each step linked to the line in the Dockerfile, entrypoint or config that causes it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+  :root { --bg: #f4f4f1; --fg: #0a0a0b; --muted: #ebebe6; --muted-fg: #55555e; --faint: #696970; --border: #dcdcd6; --accent: #1d3fd8; --err: #b3261e; --ok: #1b7a3a;
+    --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; --sans: "Host Grotesk", ui-sans-serif, system-ui, sans-serif; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0a0a0b; --fg: #f2f2f0; --muted: #141417; --muted-fg: #a1a1a8; --faint: #85858d; --border: #222226; --accent: #7b93ff; --err: #ff8a80; --ok: #6fd38f; } }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); font-variant-ligatures: none; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  .mark { font: 600 15px var(--mono); white-space: nowrap; } .mark b { color: var(--accent); font-weight: 600; } .mark .path { color: var(--muted-fg); font-weight: 400; }
+  nav.top { display: flex; gap: 6px; margin-left: auto; }
+  button, .btn { font: 13px var(--mono); color: var(--fg); background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; min-height: 40px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
+  button:hover, .btn:hover { border-color: var(--fg); } button:disabled { opacity: .5; cursor: default; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px 16px 40px; display: grid; gap: 16px; }
+  h1 { font: 600 clamp(24px, 6vw, 36px)/1.1 var(--mono); letter-spacing: -0.02em; margin: 4px 0 0; }
+  .lead { color: var(--muted-fg); margin: 0; max-width: 62ch; }
+  .card { border: 1px solid var(--border); border-radius: 8px; padding: 14px; background: var(--muted); display: grid; gap: 10px; min-width: 0; }
+  h2 { font: 600 16px var(--mono); margin: 0; }
+  .scen { display: flex; flex-wrap: wrap; gap: 6px; }
+  .scen button[aria-pressed=true] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .scen .k { font: 11px var(--mono); color: var(--faint); width: 100%; margin-top: 2px; }
+  #summary { margin: 0; color: var(--muted-fg); }
+  svg#map { width: 100%; max-width: 440px; margin: 0 auto; height: auto; display: block; touch-action: manipulation; }
+  #map .net { fill: none; stroke: var(--border); stroke-dasharray: 4 4; }
+  #map .netlabel, #map .sub { font: 9px var(--mono); fill: var(--faint); }
+  #map .edge { stroke: var(--border); stroke-width: 1.5; fill: none; }
+  #map .edge.ro { stroke-dasharray: 3 3; }
+  #map .edge.on { stroke: var(--accent); stroke-width: 2.5; }
+  #map g.node { cursor: pointer; }
+  #map g.node rect { fill: var(--bg); stroke: var(--border); stroke-width: 1.2; }
+  #map g.node.vol rect { fill: var(--muted); }
+  #map g.node text.l { font: 600 12px var(--mono); fill: var(--fg); }
+  #map g.node.on rect { stroke: var(--accent); stroke-width: 2.5; }
+  #map g.node.sel rect { fill: color-mix(in srgb, var(--accent) 12%, var(--bg)); }
+  #map g.node.refused rect { stroke: var(--err); stroke-width: 2.5; }
+  #map #dot { fill: var(--accent); transition: cx .45s ease, cy .45s ease; }
+  #map #dot.refused { fill: var(--err); }
+  @media (prefers-reduced-motion: reduce) { #map #dot { transition: none; } }
+  .ctrl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #pos { font: 12px var(--mono); color: var(--muted-fg); margin-left: auto; }
+  #now { margin: 0; font-size: 15px; min-height: 3.1em; }
+  #now.ok::after { content: "  ✓ answered"; color: var(--ok); font: 600 13px var(--mono); }
+  #now.refused::after { content: "  ✗ refused"; color: var(--err); font: 600 13px var(--mono); }
+  #steps { margin: 0; padding-left: 1.6em; display: grid; gap: 4px; font-size: 14px; }
+  #steps li { color: var(--muted-fg); cursor: pointer; } #steps li.on { color: var(--fg); } #steps li.cur { color: var(--fg); font-weight: 600; }
+  #steps li::marker { font: 12px var(--mono); }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tabs button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
+  .tabs button[aria-selected=true] { border-color: var(--accent); color: var(--accent); }
+  #code { margin: 0; font: 12px/1.5 var(--mono); background: #0a0a0b; color: #d8d8d2; border-radius: 6px; padding: 8px 0; overflow: auto; max-height: 420px; tab-size: 4; }
+  #code span { display: block; padding: 0 12px 0 0; white-space: pre; }
+  #code span::before { content: attr(data-n); display: inline-block; width: 3.2em; padding-right: 10px; text-align: right; color: #6b6b73; user-select: none; }
+  #code span.hl { background: rgba(123, 147, 255, .22); box-shadow: inset 3px 0 #7b93ff; }
+  #where { font: 12px var(--mono); color: var(--muted-fg); margin: 0; }
+  footer { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: space-between; padding: 12px 16px; border-top: 1px solid var(--border); font: 12px var(--mono); color: var(--muted-fg); }
+  footer a { color: inherit; }
+  @media (min-width: 960px) { .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; } }
+</style>
+</head>
+<body>
+<header>
+  <span class="mark"><b>~/&gt;</b> container-stack <span class="path">~/explorer</span></span>
+  <nav class="top"><button data-share>Share</button><a class="btn" href="../">Docs</a></nav>
+</header>
+<main>
+  <div><h1>Stack explorer</h1>
+  <p class="lead">WordPress in three containers: nginx (TLS), php-fpm and MariaDB, each built from its own Dockerfile. Pick a scenario and step through it. Every step shows the line in the repo that makes it happen.</p></div>
+  <div class="grid2">
+  <section class="card" aria-label="Scenario">
+    <div class="scen" id="scen"></div>
+    <p id="summary"></p>
+    <div class="ctrl"><button data-prev aria-label="Previous step">◀ Back</button><button data-next aria-label="Next step">Next ▶</button><button data-play>Play</button><span id="pos"></span></div>
+    <p id="now" aria-live="polite"></p>
+    <svg id="map" viewBox="0 0 360 400" role="img" aria-label="Diagram of the stack"></svg>
+  </section>
+  <section class="card" aria-label="Files">
+    <h2>The line behind it</h2>
+    <div class="tabs" id="tabs" role="tablist"></div>
+    <p id="where"></p>
+    <pre id="code" tabindex="0"></pre>
+    <details><summary>All steps</summary><ol id="steps"></ol></details>
+  </section>
+  </div>
+</main>
+<footer><span>Diagram and scenarios read the repo's own Dockerfiles, scripts and configs</span><span>Build <code data-version>__VERSION__</code> · <a href="../">docs</a> · <a href="https://github.com/mlrcbsousa/Inception">source</a></span></footer>
+<script>/*BUNDLE*/</script>
+</body>
+</html>

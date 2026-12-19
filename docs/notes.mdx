@@ -1,0 +1,28 @@
+---
+title: Notes
+description: "Docker image layers and how to order a Dockerfile, setting up a Debian virtual machine for Docker, and further reading."
+---
+
+## Docker layers
+
+Each Dockerfile instruction creates a layer: a snapshot of the changes on top of the layer before it. Two consequences:
+
+- **Deleting does not shrink.** A file removed in a later `RUN` is hidden, but it still sits in the earlier layer and counts toward the image size. Install and clean up in the same `RUN`, chained with `&&`.
+- **Order for the cache.** A layer is rebuilt only when its instruction or something before it changes. Put what rarely changes first (packages, system setup), then configuration, then what changes often (scripts, code).
+
+## A Debian virtual machine for Docker
+
+```bash
+su -p -c "/usr/sbin/usermod -aG sudo $(whoami)"      # sudo for your user, then reboot
+sudo apt-get update && sudo apt-get -y install make
+# Docker Engine and the compose plugin: docs.docker.com/engine/install/debian
+sudo adduser "$(whoami)" docker                       # docker without sudo, then reboot
+sudo usermod -aG vboxsf "$(whoami)"                   # VirtualBox shared folders
+```
+
+## Further reading
+
+- [Daemons and PID 1](https://medium.com/hackernoon/my-process-became-pid-1-and-now-signals-behave-strangely-b05c52cc551c): why a container needs an init process to forward signals and reap zombies.
+- [Writing a Linux daemon](http://www.netzmafia.de/skripten/unix/linux-daemon-howto.html).
+- [wp-cli handbook](https://make.wordpress.org/cli/handbook/).
+- [nginx recipe for WordPress](https://www.nginx.com/resources/wiki/start/topics/recipes/wordpress/).

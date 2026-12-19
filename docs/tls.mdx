@@ -1,0 +1,26 @@
+---
+title: TLS
+description: "certs.sh makes a local certificate authority and a server certificate for the domain, with subject alternative names, so curl and browsers can verify it."
+---
+
+`make certs` runs `srcs/requirements/tools/certs.sh` once, in `~/data/certs`:
+
+1. A certificate authority: a self-signed CA certificate and key (`msousa_CA.crt`, `msousa_CA.key`).
+2. A server key, and a signing request for the domain.
+3. A server certificate signed by that CA, valid for a year, with subject alternative names for the domain and `localhost` (`msousa.crt`, `msousa.key`).
+
+nginx mounts the folder read-only and uses the server certificate and key. On the next run, `certs.sh` sees the CA and does nothing.
+
+Modern clients ignore the certificate's common name and check only the subject alternative names. Without them the certificate fails even when it is trusted.
+
+## Trust it
+
+Import `~/data/certs/msousa_CA.crt` as an authority in the browser (Firefox: Settings, Certificates, Authorities, Import). Or check it from the command line:
+
+```bash
+curl --cacert ~/data/certs/msousa_CA.crt https://msousa.localhost/
+```
+
+## Protocols
+
+nginx allows `TLSv1.2 TLSv1.3`. The stack test connects with each, and checks that a TLS 1.1 handshake fails and that plain HTTP on port 443 gets nginx's `400` instead of the site.

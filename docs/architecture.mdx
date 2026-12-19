@@ -1,0 +1,50 @@
+---
+title: Architecture
+description: "One bridge network, three containers, three bind-mounted volumes, and one published port. How an HTTPS request travels through nginx, php-fpm and MariaDB."
+---
+
+```text
+            browser
+               │  https://msousa.localhost  (port 443, TLS 1.2 / 1.3)
+   ┌───────────┼──────────────── network: inception (bridge) ─────────────┐
+   │        ┌──┴───┐  FastCGI :9000  ┌───────────┐  SQL :3306  ┌─────────┐ │
+   │        │nginx │ ──────────────▶ │ wordpress │ ──────────▶ │ mariadb │ │
+   │        └──┬───┘                 └─────┬─────┘             └────┬────┘ │
+   └───────────┼───────────────────────────┼────────────────────────┼──────┘
+         certs (ro)   web ◀────────────────┘                        db
+        ~/data/certs  ~/data/web                                ~/data/db
+```
+
+## Network
+
+All three services join one user-defined bridge network, `inception`. On it, each container reaches the others by service name: nginx sends PHP to `wordpress:9000`, WordPress connects to `mariadb:3306`. Nothing uses the host network or the old `links` option.
+
+Only nginx publishes a port, 443. php-fpm and MariaDB are reachable from inside the network and nowhere else.
+
+## Volumes
+
+Three named volumes, each bound to a folder on the host so the data is easy to find and outlives every container:
+
+| Volume | Host folder | Mounted in | At |
+|--------|-------------|------------|----|
+| `db` | `~/data/db` | mariadb | `/var/lib/mysql` |
+| `web` | `~/data/web` | wordpress, nginx | `/var/www/html/wordpress` |
+| `certs` | `~/data/certs` | nginx (read-only) | `/certs` |
+
+nginx and php-fpm share `web`: nginx serves the static files itself and passes only `.php` to php-fpm.
+
+## A request
+
+1. The browser connects to port 443 and negotiates TLS 1.2 or 1.3 with nginx.
+2. nginx matches `server_name`, then `try_files $uri $uri/ /index.php?$args`: a real file (CSS, an image) is served from `web`, everything else becomes `index.php`.
+3. `.php` goes over FastCGI to `wordpress:9000`. php-fpm runs the script from the same `web` folder.
+4. WordPress queries MariaDB as the user that `init.sql` created, on the `inception` database.
+5. The page goes back through php-fpm and nginx, encrypted, to the browser.
+
+The [explorer](/demo/) shows each of these steps on a diagram, with the config line behind it.
+
+## Start order
+
+Compose starts mariadb first and waits for its healthcheck (`mysqladmin ping`). Then wordpress starts, writes `wp-config.php` and installs WordPress on the first run. nginx starts last.
+
+Every container uses `restart: on-failure` and `init: true`. A small init process runs as PID 1, forwards signals and reaps zombies, and the service is its only child. If the service dies, the container exits with an error and Docker starts it again.

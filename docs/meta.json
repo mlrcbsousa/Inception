@@ -1,0 +1,4 @@
+{
+  "title": "container stack",
+  "pages": ["index", "usage", "architecture", "containers", "tls", "testing", "explorer", "notes", "development"]
+}
