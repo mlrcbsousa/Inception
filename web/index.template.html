@@ -78,7 +78,7 @@
   .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
   .tabs button { min-height: 34px; padding: 4px 10px; font-size: 12px; }
   .tabs button[aria-selected=true] { border-color: var(--accent); color: var(--accent); }
-  #code { margin: 0; font: 12px/1.5 var(--mono); background: #0a0a0b; color: #d8d8d2; border-radius: 6px; padding: 8px 0; overflow: auto; max-height: 420px; tab-size: 4; }
+  #code { position: relative; margin: 0; font: 12px/1.5 var(--mono); background: #0a0a0b; color: #d8d8d2; border-radius: 6px; padding: 8px 0; overflow: auto; max-height: 420px; tab-size: 4; }
   #code span { display: block; padding: 0 12px 0 0; white-space: pre; }
   #code span::before { content: attr(data-n); display: inline-block; width: 3.2em; padding-right: 10px; text-align: right; color: #6b6b73; user-select: none; }
   #code span.hl { background: rgba(123, 147, 255, .22); box-shadow: inset 3px 0 #7b93ff; }
